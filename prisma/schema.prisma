@@ -1,0 +1,201 @@
+// Prisma schema for Booking Backend System
+
+// For Prisma 7, the client is built into node_modules by default
+// No need for custom output - we import from '@prisma/client'
+generator client {
+  provider = "prisma-client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Enums
+enum Role {
+  ADMIN
+  PROVIDER
+  CUSTOMER
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum DayOfWeek {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+// User model
+model User {
+  id                String    @id @default(uuid())
+  email             String    @unique
+  password          String
+  firstName         String
+  lastName          String
+  role              Role      @default(CUSTOMER)
+  isActive          Boolean   @default(true)
+  passwordResetToken String?
+  passwordResetExpires DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations
+  bookings          Booking[]          @relation("CustomerBookings")
+  providedServices  Service[]          @relation("ServiceProvider")
+  availabilities    Availability[]
+  blockedDates      BlockedDate[]
+
+  @@index([email])
+  @@index([role])
+}
+
+// Category model
+model Category {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  services    Service[]
+
+  @@index([name])
+}
+
+// Service model
+model Service {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  duration    Int      // Duration in minutes
+  price       Decimal  @db.Decimal(10, 2)
+  capacity    Int      @default(1) // Number of concurrent bookings allowed
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Foreign keys
+  categoryId  String
+  providerId  String
+
+  // Relations
+  category    Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  provider    User      @relation("ServiceProvider", fields: [providerId], references: [id], onDelete: Cascade)
+  bookings    Booking[]
+
+  @@index([categoryId])
+  @@index([providerId])
+  @@index([name])
+  @@index([isActive])
+}
+
+// Booking model
+model Booking {
+  id            String        @id @default(uuid())
+  startTime     DateTime
+  endTime       DateTime
+  status        BookingStatus @default(PENDING)
+  totalPrice    Decimal       @db.Decimal(10, 2)
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  // Foreign keys
+  userId        String
+  serviceId     String
+
+  // Relations
+  user          User          @relation("CustomerBookings", fields: [userId], references: [id], onDelete: Cascade)
+  service       Service       @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  payment       Payment?
+
+  // Recurring booking support
+  isRecurring   Boolean       @default(false)
+  recurringGroupId String?
+
+  @@index([userId])
+  @@index([serviceId])
+  @@index([startTime])
+  @@index([endTime])
+  @@index([status])
+  @@index([recurringGroupId])
+}
+
+// Availability model - Provider's regular schedule
+model Availability {
+  id          String    @id @default(uuid())
+  dayOfWeek   DayOfWeek
+  startTime   String    // Format: "HH:mm" (e.g., "09:00")
+  endTime     String    // Format: "HH:mm" (e.g., "17:00")
+  isRecurring Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Foreign key
+  providerId  String
+
+  // Relations
+  provider    User      @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, dayOfWeek, startTime, endTime])
+  @@index([providerId])
+  @@index([dayOfWeek])
+}
+
+// BlockedDate model - Holidays, days off, etc.
+model BlockedDate {
+  id          String    @id @default(uuid())
+  date        DateTime  @db.Date
+  reason      String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Foreign key
+  providerId  String
+
+  // Relations
+  provider    User      @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, date])
+  @@index([providerId])
+  @@index([date])
+}
+
+// Payment model
+model Payment {
+  id            String        @id @default(uuid())
+  amount        Decimal       @db.Decimal(10, 2)
+  status        PaymentStatus @default(PENDING)
+  paymentMethod String?
+  transactionId String?       @unique
+  refundAmount  Decimal?      @db.Decimal(10, 2)
+  refundReason  String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  // Foreign key
+  bookingId     String        @unique
+
+  // Relations
+  booking       Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([transactionId])
+}

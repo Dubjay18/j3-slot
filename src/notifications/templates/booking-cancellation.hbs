@@ -1,0 +1,22 @@
+<h2>Booking Cancelled</h2>
+<p>Hello {{customerName}},</p>
+<p>Your booking has been cancelled.</p>
+
+<div class="details">
+  <p><span class="label">Service:</span> {{serviceName}}</p>
+  <p><span class="label">Original Date:</span> {{date}}</p>
+  <p><span class="label">Original Time:</span> {{startTime}} - {{endTime}}</p>
+  {{#if refundAmount}}
+  <p><span class="label">Refund Amount:</span> ${{refundAmount}}</p>
+  {{/if}}
+</div>
+
+{{#if cancelledByProvider}}
+<p>This booking was cancelled by the service provider. We apologize for any inconvenience.</p>
+{{else}}
+<p>If you didn't request this cancellation, please contact us immediately.</p>
+{{/if}}
+
+<a href="{{rebookUrl}}" class="button">Book Again</a>
+
+<p>We hope to serve you again soon!</p>
